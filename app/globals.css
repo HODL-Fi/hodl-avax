@@ -1,0 +1,98 @@
+@import "tailwindcss";
+
+:root {
+  --background: #ffffff;
+  --foreground: #171717;
+}
+
+@theme {
+  --breakpoint-xs: 260px;
+  --breakpoint-ss: 375px;
+  --breakpoint-sm: 412px;
+}
+
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-family-primary, var(--font-clash)), Arial, Helvetica, sans-serif;
+}
+
+html, body {
+  height: 100%;
+}
+
+body {
+  overflow-x: hidden;
+}
+
+@layer utilities {
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+  .scrollbar-none {
+    -ms-overflow-style: none; /* IE/Edge */
+    scrollbar-width: none; /* Firefox */
+  }
+  .scrollbar-fancy {
+    scrollbar-width: thin !important;
+    scrollbar-color: rgba(34, 0, 255, 0.3) transparent !important;
+    -ms-overflow-style: auto !important;
+  }
+  .scrollbar-fancy::-webkit-scrollbar {
+    width: 6px !important;
+    display: block !important;
+  }
+  .scrollbar-fancy::-webkit-scrollbar-track {
+    background: transparent;
+    border-radius: 10px;
+  }
+  .scrollbar-fancy::-webkit-scrollbar-thumb {
+    background: rgba(34, 0, 255, 0.3);
+    border-radius: 10px;
+    transition: background 0.2s ease;
+  }
+  .scrollbar-fancy::-webkit-scrollbar-thumb:hover {
+    background: rgba(34, 0, 255, 0.5);
+  }
+  .shake-x {
+    animation: violent-shake-x 520ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+    will-change: transform;
+  }
+}
+
+@keyframes violent-shake-x {
+  0% { transform: translateX(0) rotate(0deg); }
+  10% { transform: translateX(-14px) rotate(-6deg); }
+  20% { transform: translateX(14px) rotate(6deg); }
+  30% { transform: translateX(-16px) rotate(-7deg); }
+  40% { transform: translateX(16px) rotate(7deg); }
+  50% { transform: translateX(-12px) rotate(-5deg); }
+  60% { transform: translateX(12px) rotate(5deg); }
+  70% { transform: translateX(-8px) rotate(-3deg); }
+  80% { transform: translateX(8px) rotate(3deg); }
+  90% { transform: translateX(-4px) rotate(-2deg); }
+  100% { transform: translateX(0) rotate(0deg); }
+}
+
+*::-webkit-scrollbar {
+  display: none !important;
+}
+* {
+  -ms-overflow-style: none !important;
+  scrollbar-width: none !important;
+} 
+
+button:hover{
+  cursor: pointer;
+}
+
+/* * {
+  border: 1px solid red;
+} */
+
+/* .shadow-inner{
+  box-shadow: rgba(50, 50, 93, 0.15) 0px 15px 30px -6px inset, rgba(0, 0, 0, 0.13) 0px 9px 18px -8px inset;
+  padding: 15px 10px !important;
+  border-radius: 15px !important;
+} */
