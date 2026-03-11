@@ -14,6 +14,7 @@ export function walletTypeToChainIdHex(walletType: string | null | undefined): s
 
   // Minimal mappings used by the app today
   if (lower.includes("base")) return "0x2105";
+  if (lower.includes("avax") || lower.includes("avalanche")) return "0xa86a";
   if (lower.includes("bsc") || lower.includes("bnb")) return "0x38";
   if (lower.includes("eth") || lower.includes("ethereum") || lower.includes("ether")) return "0x1";
   if (lower.includes("lisk") || lower.includes("lsk")) return "0x46f";

@@ -29,7 +29,7 @@ import { getTokenDecimals } from "@/utils/constants/tokenDecimals";
 
 type Position = { symbol: string; amount: number };
 
-type ChainKey = "ALL" | "ETH" | "BSC" | "LSK" | "BASE" | "MANTLE" | "TEST";
+type ChainKey = "ALL" | "ETH" | "BSC" | "LSK" | "BASE" | "AVAX" | "MANTLE" | "TEST";
 
 type WalletAsset = {
   symbol: string;
@@ -65,6 +65,7 @@ function VaultPageInner() {
       { key: "BSC", name: "BNB Smart Chain", icon: "/chains/bsc.svg" },
       { key: "LSK", name: "Lisk", icon: "/chains/lisk.svg" },
       { key: "BASE", name: "Base", icon: "/chains/base.svg" },
+      { key: "AVAX", name: "Avalanche", icon: "/chains/avax.svg" },
       { key: "MANTLE", name: "Mantle", icon: "/chains/mantle.svg" },
       { key: "TEST", name: "Test Network", icon: "/chains/test.svg" },
     ];
@@ -73,7 +74,7 @@ function VaultPageInner() {
     return allChains.filter(chain => chain.key === "ALL" || chain.key in CHAIN_IDS);
   }, []);
 
-  const [selectedChain, setSelectedChain] = React.useState<ChainKey>("ALL");
+  const [selectedChain, setSelectedChain] = React.useState<ChainKey>("AVAX");
   const [networkModalOpen, setNetworkModalOpen] = React.useState(false);
 
   // Get chain IDs to fetch
@@ -355,10 +356,14 @@ function VaultPageInner() {
           normalizedToken.symbol.toUpperCase() === "ETH" &&
           (!addr || addr === "N/A" || addr === "0x0000000000000000000000000000000000000001");
 
-        if (isEthNative) {
-          const wethAddr = getWethAddressForChain(hexChainId);
-          if (wethAddr) {
-            addr = wethAddr;
+        const isAvaxNative =
+          normalizedToken.symbol.toUpperCase() === "AVAX" &&
+          (!addr || addr === "N/A" || addr === "0x0000000000000000000000000000000000000001");
+
+        if (isEthNative || isAvaxNative) {
+          const wrappedAddr = getWethAddressForChain(hexChainId);
+          if (wrappedAddr) {
+            addr = wrappedAddr;
           } else {
             return;
           }
@@ -387,6 +392,9 @@ function VaultPageInner() {
       // Special case: MNT should use chain logo, not asset logo
       if (symbolLower === "mnt") {
         return "/chains/mantle.svg";
+      }
+      if (symbolLower === "avax") {
+        return "/chains/avax.svg";
       }
       if (LOCAL_ICONS.includes(symbolLower)) {
         return `/assets/${symbolLower}.svg`;
@@ -442,7 +450,7 @@ function VaultPageInner() {
   const chainIdToKey = React.useMemo(() => {
     const map: Record<string, Exclude<ChainKey, "ALL">> = {};
     (Object.entries(CHAIN_IDS) as [Exclude<ChainKey, "ALL">, string][]).forEach(([key, chainId]) => {
-      map[chainId] = key;
+      map[chainId.toLowerCase()] = key;
     });
     return map;
   }, []);
@@ -453,7 +461,7 @@ function VaultPageInner() {
     const assets: WalletAsset[] = [];
 
     Object.entries(balancesByChain).forEach(([chainId, chainBalances]) => {
-      const chainKey = chainIdToKey[chainId];
+      const chainKey = chainIdToKey[chainId.toLowerCase()];
       if (!chainKey) return;
 
       const dextoolsChain = mapHexChainIdToDextools(chainId);
@@ -467,13 +475,19 @@ function VaultPageInner() {
 
         // Map wallet token to collateral whitelist address
         let whitelistAddress = (normalizedToken.contractAddress || "").toLowerCase();
+        const symbolUpper = normalizedToken.symbol.toUpperCase();
         const isEthNativeForWhitelist =
-          normalizedToken.symbol.toUpperCase() === "ETH" &&
+          symbolUpper === "ETH" &&
           (!whitelistAddress ||
             whitelistAddress === "n/a" ||
             whitelistAddress === "0x0000000000000000000000000000000000000001");
-        if (isEthNativeForWhitelist) {
-          // Backend uses this sentinel address for native ETH collateral
+        const isAvaxNativeForWhitelist =
+          symbolUpper === "AVAX" &&
+          String(chainId).toLowerCase() === "0xa86a" &&
+          (!whitelistAddress ||
+            whitelistAddress === "n/a" ||
+            whitelistAddress === "0x0000000000000000000000000000000000000001");
+        if (isEthNativeForWhitelist || isAvaxNativeForWhitelist) {
           whitelistAddress = "0x0000000000000000000000000000000000000001";
         }
 
@@ -500,15 +514,20 @@ function VaultPageInner() {
           let priceAddress = normalizedToken.contractAddress;
 
           const isEthNative =
-            normalizedToken.symbol.toUpperCase() === "ETH" &&
+            symbolUpper === "ETH" &&
+            (!priceAddress ||
+              priceAddress === "N/A" ||
+              priceAddress === "0x0000000000000000000000000000000000000001");
+          const isAvaxNative =
+            symbolUpper === "AVAX" &&
             (!priceAddress ||
               priceAddress === "N/A" ||
               priceAddress === "0x0000000000000000000000000000000000000001");
 
-          if (isEthNative) {
-            const wethAddr = getWethAddressForChain(chainId);
-            if (wethAddr) {
-              priceAddress = wethAddr;
+          if (isEthNative || isAvaxNative) {
+            const wrappedAddr = getWethAddressForChain(chainId);
+            if (wrappedAddr) {
+              priceAddress = wrappedAddr;
             }
           }
 

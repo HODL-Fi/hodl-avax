@@ -32,6 +32,7 @@ export default function SendPage() {
       { key: "BSC", name: "BNB Smart Chain", icon: "/chains/bsc.svg" },
       { key: "LSK", name: "Lisk", icon: "/chains/lisk.svg" },
       { key: "BASE", name: "Base", icon: "/chains/base.svg" },
+      { key: "AVAX", name: "Avalanche", icon: "/chains/avax.svg" },
       { key: "MANTLE", name: "Mantle", icon: "/chains/mantle.svg" },
       { key: "TEST", name: "Test Network", icon: "/chains/test.svg" },
     ];
@@ -62,7 +63,9 @@ export default function SendPage() {
 
   const [assetOpen, setAssetOpen] = React.useState(false);
   const [chainOpen, setChainOpen] = React.useState(false);
-  const [selectedChain, setSelectedChain] = React.useState(CHAINS[0]);
+  const [selectedChain, setSelectedChain] = React.useState(() =>
+    CHAINS.find((c) => c.key === "AVAX") ?? CHAINS[0]
+  );
   const [selectedAssetSymbol, setSelectedAssetSymbol] = React.useState<string | null>(null);
   const [amount, setAmount] = React.useState("");
   const [toAddress, setToAddress] = React.useState("");

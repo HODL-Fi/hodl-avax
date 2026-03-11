@@ -154,6 +154,7 @@ function LiquidityPoolCard() {
   const chainIdToNetwork = React.useCallback((chainId: string): string => {
     const chainIdLower = chainId.toLowerCase();
     if (chainIdLower === "0x2105" || chainIdLower.includes("base")) return "base";
+    if (chainIdLower === "0xa86a" || chainIdLower.includes("avax") || chainIdLower.includes("avalanche")) return "avalanche";
     if (chainIdLower === "0x1388" || chainIdLower.includes("mantle")) return "mantle";
     return "base"; // default
   }, []);

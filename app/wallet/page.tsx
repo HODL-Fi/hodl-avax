@@ -38,6 +38,7 @@ export default function WalletPage() {
       { key: "BSC", name: "BNB Smart Chain", icon: "/chains/bsc.svg" },
       { key: "LSK", name: "Lisk", icon: "/chains/lisk.svg" },
       { key: "BASE", name: "Base", icon: "/chains/base.svg" },
+      { key: "AVAX", name: "Avalanche", icon: "/chains/avax.svg" },
       { key: "MANTLE", name: "Mantle", icon: "/chains/mantle.svg" },
       { key: "TEST", name: "Test Network", icon: "/chains/test.svg" },
     ];
@@ -46,7 +47,7 @@ export default function WalletPage() {
     return allChains.filter(chain => chain.key === "ALL" || chain.key in CHAIN_IDS);
   }, []);
 
-  type ChainKey = "ALL" | "ETH" | "BSC" | "LSK" | "BASE" | "MANTLE" | "TEST";
+  type ChainKey = "ALL" | "ETH" | "BSC" | "LSK" | "BASE" | "AVAX" | "MANTLE" | "TEST";
   type AssetItem = {
     symbol: string;
     name: string;
@@ -75,6 +76,10 @@ export default function WalletPage() {
     if (symbolLower === "mnt") {
       return "/chains/mantle.svg";
     }
+    // Special case: AVAX (native) should use chain logo
+    if (symbolLower === "avax") {
+      return "/chains/avax.svg";
+    }
     if (LOCAL_ICONS.includes(symbolLower)) {
       return `/assets/${symbolLower}.svg`;
     }
@@ -91,17 +96,17 @@ export default function WalletPage() {
   
 
   const ASSETS: AssetItem[] = React.useMemo(() => ([
-    { symbol: "ETH",  name: "Ethereum",  icon: "/assets/eth.svg",  supported: ["ETH","BSC","LSK","BASE"], balances: { },  price: 0, changePct: 0 },
-    { symbol: "USDT", name: "Tether",    icon: "/assets/usdt.svg", supported: ["ETH","BSC","LSK","BASE"], balances: { },   price: 0,     changePct: 0 },
-    { symbol: "USDC", name: "USD Coin",  icon: "/assets/usdc.svg", supported: ["ETH","BSC","LSK","BASE"], balances: { }, price: 0,     changePct: 0 },
-    { symbol: "DAI",  name: "DAI",       icon: "/assets/dai.svg",  supported: ["ETH","BSC","LSK","BASE"], balances: { },      price: 0,     changePct: 0 },
-    { symbol: "WETH", name: "Wrapped ETH", icon: "/assets/weth.svg", supported: ["ETH","BSC","LSK","BASE"], balances: { },   price: 0, changePct: 0 },
-    { symbol: "BNB",  name: "BNB",       icon: "/assets/bnb.svg",  supported: ["ETH","BSC","LSK","BASE"], balances: { },      price: 0,  changePct: 0 },
+    { symbol: "ETH",  name: "Ethereum",  icon: "/assets/eth.svg",  supported: ["ETH","BSC","LSK","BASE","AVAX"], balances: { },  price: 0, changePct: 0 },
+    { symbol: "USDT", name: "Tether",    icon: "/assets/usdt.svg", supported: ["ETH","BSC","LSK","BASE","AVAX"], balances: { },   price: 0,     changePct: 0 },
+    { symbol: "USDC", name: "USD Coin",  icon: "/assets/usdc.svg", supported: ["ETH","BSC","LSK","BASE","AVAX"], balances: { }, price: 0,     changePct: 0 },
+    { symbol: "DAI",  name: "DAI",       icon: "/assets/dai.svg",  supported: ["ETH","BSC","LSK","BASE","AVAX"], balances: { },      price: 0,     changePct: 0 },
+    { symbol: "WETH", name: "Wrapped ETH", icon: "/assets/weth.svg", supported: ["ETH","BSC","LSK","BASE","AVAX"], balances: { },   price: 0, changePct: 0 },
+    { symbol: "BNB",  name: "BNB",       icon: "/assets/bnb.svg",  supported: ["ETH","BSC","LSK","BASE","AVAX"], balances: { },      price: 0,  changePct: 0 },
     { symbol: "WKC",  name: "Wikicat",   icon: "/assets/wkc.svg",  supported: ["BSC"],                         balances: { },      price: 0, changePct: 0 },
     { symbol: "cNGN", name: "compliant NGN", icon: "/assets/cngn.svg", supported: ["BASE","ETH","BSC"], balances: { }, price: 0, changePct: 0 },
   ]), []);
 
-  const [selectedChain, setSelectedChain] = React.useState<ChainKey>("ALL");
+  const [selectedChain, setSelectedChain] = React.useState<ChainKey>("AVAX");
   const [networkModalOpen, setNetworkModalOpen] = React.useState(false);
   const [importTokenModalOpen, setImportTokenModalOpen] = React.useState(false);
 
@@ -160,12 +165,16 @@ export default function WalletPage() {
         const isEthNative = normalizedToken.symbol.toUpperCase() === "ETH" && 
           (!addr || addr === "N/A" || addr === "0x0000000000000000000000000000000000000001");
         
-        if (isEthNative) {
-          const wethAddr = getWethAddressForChain(hexChainId);
-          if (wethAddr) {
-            addr = wethAddr;
+        // For AVAX native on Avalanche, use WAVAX address for pricing
+        const isAvaxNative = normalizedToken.symbol.toUpperCase() === "AVAX" && 
+          (!addr || addr === "N/A" || addr === "0x0000000000000000000000000000000000000001");
+        
+        if (isEthNative || isAvaxNative) {
+          const wrappedAddr = getWethAddressForChain(hexChainId);
+          if (wrappedAddr) {
+            addr = wrappedAddr;
           } else {
-            return; // No WETH address for this chain, skip
+            return; // No WETH/WAVAX address for this chain, skip
           }
         } else if (!addr || addr === "N/A") {
           return; // skip other native / non-contract tokens
@@ -344,14 +353,17 @@ export default function WalletPage() {
         } else if (dextoolsChain && tokenPrices) {
             let priceAddress = normalizedToken.contractAddress;
             
-            // Use WETH address for ETH tokens (native token has no contract or placeholder address)
+            // Use WETH address for ETH native token
             const isEthNative = normalizedToken.symbol.toUpperCase() === "ETH" && 
               (!priceAddress || priceAddress === "N/A" || priceAddress === "0x0000000000000000000000000000000000000001");
+            // Use WAVAX address for AVAX native token on Avalanche
+            const isAvaxNative = normalizedToken.symbol.toUpperCase() === "AVAX" && 
+              (!priceAddress || priceAddress === "N/A" || priceAddress === "0x0000000000000000000000000000000000000001");
             
-            if (isEthNative) {
-              const wethAddr = getWethAddressForChain(chainId);
-              if (wethAddr) {
-                priceAddress = wethAddr;
+            if (isEthNative || isAvaxNative) {
+              const wrappedAddr = getWethAddressForChain(chainId);
+              if (wrappedAddr) {
+                priceAddress = wrappedAddr;
               }
             }
             
@@ -451,7 +463,7 @@ export default function WalletPage() {
     return totalUsd;
   }, [assetsFromAPI, isSuccess]);
 
-  const CHAIN_PRIORITY: ChainKey[] = React.useMemo(() => ["ETH","BSC","LSK","BASE"], []);
+  const CHAIN_PRIORITY: ChainKey[] = React.useMemo(() => ["ETH","BSC","LSK","BASE","AVAX"], []);
   function pickBadgeChain(supported: ChainKey[], selected: ChainKey): ChainKey | null {
     if (selected !== "ALL" && supported.includes(selected)) return selected;
     for (const c of CHAIN_PRIORITY) if (supported.includes(c)) return c;

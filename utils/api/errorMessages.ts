@@ -47,20 +47,21 @@ interface ApiErrorResponse {
 
 /**
  * Extract user-friendly error message from an API error
- * 
+ *
  * @param error - The error object from axios or the API
+ * @param context - Optional request context (e.g. chainId, tokenAddress) for contextual messages
  * @returns A user-friendly error message
  */
-export function getApiErrorMessage(error: unknown): string {
+export function getApiErrorMessage(error: unknown, context?: { chainId?: string; tokenAddress?: string }): string {
   // Default message
   const defaultMessage = "Something went wrong. Please try again.";
-  
+
   if (!error) return defaultMessage;
-  
+
   // Handle axios error structure
   const axiosError = error as { response?: { data?: ApiErrorResponse }; message?: string };
   const apiError = axiosError.response?.data;
-  
+
   if (apiError) {
     // Check for specific error code in details.name
     if (apiError.details && typeof apiError.details === "object" && apiError.details.name) {
@@ -69,7 +70,7 @@ export function getApiErrorMessage(error: unknown): string {
         return knownMessage;
       }
     }
-    
+
     // Check for error type
     if (apiError.error) {
       const knownMessage = ERROR_MESSAGES[apiError.error];
@@ -77,12 +78,12 @@ export function getApiErrorMessage(error: unknown): string {
         return knownMessage;
       }
     }
-    
+
     // Use the API's message if it's user-friendly (doesn't contain technical details)
     if (apiError.message && !apiError.message.includes("Execution reverted") && !apiError.message.includes("0x")) {
       return apiError.message;
     }
-    
+
     // Map error types to messages
     if (apiError.error === "PaybackLoanFailed") {
       return "Failed to process repayment. Please check your wallet balance and try again.";
@@ -94,6 +95,17 @@ export function getApiErrorMessage(error: unknown): string {
       return "Failed to process borrow. Please try again.";
     }
     if (apiError.error === "DepositCollateralFailed") {
+      const chainIdLower = context?.chainId?.toLowerCase() ?? "";
+      const isAvalanche = chainIdLower === "0xa86a" || chainIdLower === "43114";
+      const isNativeToken =
+        !context?.tokenAddress ||
+        context.tokenAddress.toLowerCase() === "0x0000000000000000000000000000000000000001";
+      if (isAvalanche && isNativeToken) {
+        return "Deposit failed. The server may not yet support depositing native AVAX on Avalanche. Please try again later or contact support.";
+      }
+      if (isAvalanche) {
+        return "Deposit failed on Avalanche. The server may not yet support this network. Please try again later or contact support.";
+      }
       return "Failed to deposit collateral. Please try again.";
     }
     if (apiError.error === "SendFundsFailed") {

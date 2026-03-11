@@ -81,6 +81,14 @@ function BorrowPageInner() {
   const [confirmProgress, setConfirmProgress] = React.useState(0);
   const [bankOpen, setBankOpen] = React.useState(false);
   
+  // Collateral network: loans are always on Base (cNGN); collateral can be deposited from Base or Avalanche
+  const COLLATERAL_CHAINS = React.useMemo(() => [
+    { key: "BASE" as const, name: "Base", chainId: CHAIN_IDS.BASE },
+    { key: "AVAX" as const, name: "Avalanche", chainId: CHAIN_IDS.AVAX },
+  ], []);
+  const [selectedCollateralChainKey, setSelectedCollateralChainKey] = React.useState<"BASE" | "AVAX">("AVAX");
+  const selectedCollateralChainIdHex = COLLATERAL_CHAINS.find((c) => c.key === selectedCollateralChainKey)?.chainId ?? CHAIN_IDS.BASE;
+  
   // Get user profile to determine currency
   const { data: profile } = useGetUserProfile();
   const currency = React.useMemo(() => {
@@ -226,10 +234,16 @@ function BorrowPageInner() {
             addr === "N/A" ||
             addr === "0x0000000000000000000000000000000000000001");
 
-        if (isEthNative) {
-          const wethAddr = getWethAddressForChain(hexChainId);
-          if (wethAddr) {
-            addr = wethAddr;
+        const isAvaxNative =
+          normalizedToken.symbol.toUpperCase() === "AVAX" &&
+          (!addr ||
+            addr === "N/A" ||
+            addr === "0x0000000000000000000000000000000000000001");
+
+        if (isEthNative || isAvaxNative) {
+          const wrappedAddr = getWethAddressForChain(hexChainId);
+          if (wrappedAddr) {
+            addr = wrappedAddr;
           } else {
             return;
           }
@@ -338,43 +352,55 @@ function BorrowPageInner() {
   }, [mounted, modeParam, hasBackendCollateral, router, searchParams]);
 
   // Symbols that are both in the wallet (balance > 0) and whitelisted as collateral
+  // Only from the selected collateral chain (Base or Avalanche)
   const availableCollateralSymbols = React.useMemo(() => {
     const set = new Set<string>();
     if (!balancesByChain) return set;
+    // Case-insensitive chain key lookup (API may return "0xa86a" or "0xA86A")
+    const chainKey = Object.keys(balancesByChain).find(
+      (k) => k.toLowerCase() === (selectedCollateralChainIdHex || "").toLowerCase()
+    );
+    const chainBalances = chainKey ? balancesByChain[chainKey] : undefined;
+    if (!chainBalances) return set;
 
-    Object.entries(balancesByChain).forEach(([hexChainId, chainBalances]) => {
-      chainBalances.forEach((token) => {
-        const amount = Number(token.balance) || 0;
-        if (amount <= 0) return;
+    chainBalances.forEach((token) => {
+      const amount = Number(token.balance) || 0;
+      if (amount <= 0) return;
 
-        // Normalize Mantle native token
-        const normalizedToken = normalizeMantleNativeToken(hexChainId, token);
+      // Normalize Mantle native token (for Base chain we don't have MNT; for AVAX we have AVAX native)
+      const normalizedToken = normalizeMantleNativeToken(selectedCollateralChainIdHex, token);
 
-        let whitelistAddress = (normalizedToken.contractAddress || "").toLowerCase();
-        const symbolUpper = normalizedToken.symbol.toUpperCase();
-        const isNativeTokenForWhitelist =
-          (symbolUpper === "ETH" || symbolUpper === "MNT") &&
-          (!whitelistAddress ||
-            whitelistAddress === "n/a" ||
-            whitelistAddress === "0x0000000000000000000000000000000000000001");
-        if (isNativeTokenForWhitelist) {
-          // Backend uses this sentinel address for native tokens (ETH, MNT, etc.) as collateral
-          whitelistAddress = "0x0000000000000000000000000000000000000001";
-        }
+      let whitelistAddress = (normalizedToken.contractAddress || "").toLowerCase();
+      const symbolUpper = normalizedToken.symbol.toUpperCase();
+      const isNativeTokenForWhitelist =
+        (symbolUpper === "ETH" || symbolUpper === "MNT" || symbolUpper === "AVAX") &&
+        (!whitelistAddress ||
+          whitelistAddress === "n/a" ||
+          whitelistAddress === "0x0000000000000000000000000000000000000001");
+      if (isNativeTokenForWhitelist) {
+        // Backend uses this sentinel address for native tokens (ETH, MNT, AVAX) as collateral
+        whitelistAddress = "0x0000000000000000000000000000000000000001";
+      }
 
-        if (
-          collateralWhitelist &&
-          (!whitelistAddress || !collateralWhitelist.has(whitelistAddress))
-        ) {
-          return;
-        }
+      // Allow native AVAX on Avalanche even if backend hasn't whitelisted it yet (so it shows in the modal)
+      const isAvaxNativeOnAvalanche =
+        selectedCollateralChainIdHex?.toLowerCase() === "0xa86a" &&
+        symbolUpper === "AVAX" &&
+        isNativeTokenForWhitelist;
 
-        set.add(normalizedToken.symbol.toUpperCase());
-      });
+      if (
+        collateralWhitelist &&
+        !isAvaxNativeOnAvalanche &&
+        (!whitelistAddress || !collateralWhitelist.has(whitelistAddress))
+      ) {
+        return;
+      }
+
+      set.add(normalizedToken.symbol.toUpperCase());
     });
 
     return set;
-  }, [balancesByChain, collateralWhitelist]);
+  }, [balancesByChain, collateralWhitelist, selectedCollateralChainIdHex]);
 
   // Build assets dynamically from available collateral tokens in wallet
   const assets = React.useMemo(() => {
@@ -384,8 +410,10 @@ function BorrowPageInner() {
     const staticAssets: Array<{ symbol: string; name: string; icon: string }> = [
       { symbol: "cNGN", name: "compliant NGN", icon: "/assets/cngn.svg" },
       { symbol: "ETH", name: "Ethereum", icon: "/assets/eth.svg" },
+      { symbol: "AVAX", name: "Avalanche", icon: "/chains/avax.svg" },
       { symbol: "MNT", name: "Mantle", icon: "/chains/mantle.svg" },
       { symbol: "WETH", name: "Wrapped ETH", icon: "/assets/weth.svg" },
+      { symbol: "WAVAX", name: "Wrapped AVAX", icon: "/chains/avax.svg" },
       { symbol: "USDT", name: "Tether", icon: "/assets/usdt.svg" },
       { symbol: "USDC", name: "USD Coin", icon: "/assets/usdc.svg" },
       { symbol: "DAI", name: "DAI", icon: "/assets/dai.svg" },
@@ -635,6 +663,26 @@ function BorrowPageInner() {
     return { balanceBySymbol: balances, priceBySymbol: prices };
   }, [balancesByChain, tokenPrices, priceBySymbolFromApi]);
 
+  // Balances on the selected collateral chain only (for "Max" and balance display in new collateral mode)
+  const balanceBySymbolSelectedChain = React.useMemo(() => {
+    const balances = new Map<string, number>();
+    if (!balancesByChain) return balances;
+    const chainKey = Object.keys(balancesByChain).find(
+      (k) => k.toLowerCase() === (selectedCollateralChainIdHex || "").toLowerCase()
+    );
+    const chainBalances = chainKey ? balancesByChain[chainKey] : undefined;
+    if (!chainBalances) return balances;
+    chainBalances.forEach((token) => {
+      const amount = Number(token.balance) || 0;
+      if (!amount || amount <= 0) return;
+      const normalizedToken = normalizeMantleNativeToken(selectedCollateralChainIdHex, token);
+      const sym = normalizedToken.symbol.toUpperCase();
+      const prevBal = balances.get(sym) ?? 0;
+      balances.set(sym, prevBal + amount);
+    });
+    return balances;
+  }, [balancesByChain, selectedCollateralChainIdHex]);
+
   function toSmallestUnits(amountStr: string, decimals: number): string {
     const cleaned = (amountStr || "").replace(/,/g, "").trim();
     if (!cleaned) return "0";
@@ -650,20 +698,37 @@ function BorrowPageInner() {
   function resolveCollateralToken(symbol: string) {
     if (!balancesByChain) return null;
     const upper = symbol.toUpperCase();
-    for (const [chainId, chainBalances] of Object.entries(balancesByChain)) {
-      const match = chainBalances.find(
-        (t) =>
-          t.symbol?.toUpperCase() === upper &&
-          t.contractAddress &&
-          t.contractAddress !== "N/A"
-      );
-      if (match) {
-        return {
-          tokenAddress: match.contractAddress.toLowerCase(),
-          chainIdHex: chainId,
-          decimals: match.decimals ?? 18,
-        };
-      }
+    // Resolve only from the selected collateral chain (case-insensitive chain key)
+    const chainKey = Object.keys(balancesByChain).find(
+      (k) => k.toLowerCase() === (selectedCollateralChainIdHex || "").toLowerCase()
+    );
+    const chainBalances = chainKey ? balancesByChain[chainKey] : null;
+    if (!chainBalances) return null;
+    const match = chainBalances.find(
+      (t) =>
+        t.symbol?.toUpperCase() === upper &&
+        t.contractAddress &&
+        t.contractAddress !== "N/A"
+    );
+    if (match) {
+      return {
+        tokenAddress: match.contractAddress.toLowerCase(),
+        chainIdHex: selectedCollateralChainIdHex,
+        decimals: match.decimals ?? 18,
+      };
+    }
+    // Fallback: check for native AVAX/ETH placeholder
+    const nativeMatch = chainBalances.find(
+      (t) =>
+        t.symbol?.toUpperCase() === upper &&
+        (!t.contractAddress || t.contractAddress === "N/A" || t.contractAddress === "0x0000000000000000000000000000000000000001")
+    );
+    if (nativeMatch) {
+      return {
+        tokenAddress: "0x0000000000000000000000000000000000000001",
+        chainIdHex: selectedCollateralChainIdHex,
+        decimals: nativeMatch.decimals ?? 18,
+      };
     }
     return null;
   }
@@ -694,7 +759,7 @@ function BorrowPageInner() {
     setCollateralLines((prev) => {
       const next = [...prev];
       const sym = next[rowIndex].symbol.toUpperCase();
-      const bal = balanceBySymbol.get(sym) ?? 0;
+      const bal = balanceBySymbolSelectedChain.get(sym) ?? 0;
       next[rowIndex] = { ...next[rowIndex], amount: bal ? String(bal) : "" };
       return next;
     });
@@ -992,7 +1057,7 @@ function BorrowPageInner() {
       console.error("Borrow flow failed", e);
       setConfirmingOpen(false);
       setIsProcessingBorrow(false);
-      setBorrowErrorMessage(getApiErrorMessage(e));
+      setBorrowErrorMessage(getApiErrorMessage(e, { chainId: selectedCollateralChainIdHex }));
       setFailedOpen(true);
     }
   }
@@ -1118,7 +1183,7 @@ function BorrowPageInner() {
       console.error("NGN Borrow flow failed", e);
       setConfirmingOpen(false);
       setIsProcessingBorrow(false);
-      setBorrowErrorMessage(getApiErrorMessage(e));
+      setBorrowErrorMessage(getApiErrorMessage(e, { chainId: selectedCollateralChainIdHex }));
       setFailedOpen(true);
     }
   }
@@ -1302,14 +1367,35 @@ function BorrowPageInner() {
               </div>
             )}
 
-            {!isExistingMode && collateralExpanded && (<>
+            {!isExistingMode && collateralExpanded && (<> 
+              <div className="mt-2 rounded-[16px] border border-gray-200 bg-white p-3">
+                <div className="text-[14px] text-gray-600">Collateral network</div>
+                <p className="mt-0.5 text-[12px] text-gray-500">Loans are in cNGN on Base. Choose which network to supply collateral from.</p>
+                <div className="mt-2 flex gap-2">
+                  {COLLATERAL_CHAINS.map((c) => (
+                    <button
+                      key={c.key}
+                      type="button"
+                      onClick={() => setSelectedCollateralChainKey(c.key)}
+                      className={`inline-flex items-center gap-2 rounded-[12px] border px-3 py-2 text-[14px] font-medium ${
+                        selectedCollateralChainKey === c.key
+                          ? "border-[#2200FF] bg-[#2200FF]/10 text-[#2200FF]"
+                          : "border-gray-200 bg-white text-gray-800 hover:bg-gray-50"
+                      }`}
+                    >
+                      <Image src={c.key === "BASE" ? "/chains/base.svg" : "/chains/avax.svg"} alt={c.name} width={20} height={20} />
+                      {c.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <div className="relative">
                 <div ref={listRef} className="mt-2 space-y-4 max-h-[160px] overflow-y-auto pr-1 u-shadow-inner scrollbar-fancy">
                 {collateralLines.map((line, idx) => {
                   const asset = assets.find((a) => a.symbol === line.symbol);
                   if (!asset) return null; // Skip if asset not found
                   const sym = asset.symbol.toUpperCase();
-                  const walletBal = balanceBySymbol.get(sym) ?? 0;
+                  const walletBal = balanceBySymbolSelectedChain.get(sym) ?? 0;
                   const price = priceBySymbol.get(sym) ?? 0;
                   const balanceUsd = walletBal * price;
                   return (
@@ -1448,10 +1534,10 @@ function BorrowPageInner() {
               </div>
               <div className="mt-3 flex items-center justify-between text-[13px]">
                 <div className="text-gray-600">Borrow Limit</div>
-                <LtvUsageText value={fiatReceive} max={maxLendForCollateral} code={selectedFiat.code} />
+                <LtvUsageText value={fiatReceive} max={maxCapacityInFiat || maxLendForCollateral} code={selectedFiat.code} />
               </div>
               <div className="mt-2">
-                <HealthBar percentage={computeLtvUsagePercent(fiatReceive, maxLendForCollateral)} />
+                <HealthBar percentage={computeLtvUsagePercent(fiatReceive, maxCapacityInFiat || maxLendForCollateral)} />
               </div>
               {/* <div className="mt-3 flex items-center justify-between text-[14px]">
                 <div className="text-gray-600">Rate</div>

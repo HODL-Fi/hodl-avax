@@ -15,13 +15,14 @@ interface ImportTokenModalProps {
 export default function ImportTokenModal({ open, onClose, chainIdHex }: ImportTokenModalProps) {
   const { addToken, isAllowed } = useTokenAllowlist();
   const [tokenAddress, setTokenAddress] = React.useState("");
-  const [selectedChainKey, setSelectedChainKey] = React.useState<string>("BASE");
+  const [selectedChainKey, setSelectedChainKey] = React.useState<string>("AVAX");
   const [error, setError] = React.useState<string>("");
   const [success, setSuccess] = React.useState(false);
 
   const CHAINS = React.useMemo(() => {
     const allChains = [
       { key: "BASE", name: "Base", hexId: CHAIN_IDS.BASE },
+      { key: "AVAX", name: "Avalanche", hexId: CHAIN_IDS.AVAX },
     ];
     // Only include chains that exist in CHAIN_IDS
     return allChains.filter((c) => c.hexId);

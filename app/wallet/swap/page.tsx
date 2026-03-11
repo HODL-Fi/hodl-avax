@@ -25,7 +25,7 @@ import { CNGN_BASE_ADDRESS } from "@/utils/constants/cngn";
 import useGetSupportedInstitutions from "@/hooks/offramp/useGetSupportedInstitutions";
 import useGetUserProfile from "@/hooks/user/useGetUserProfile";
 
-type ChainKey = "ETH" | "BSC" | "LSK" | "BASE" | "MANTLE" | "TEST";
+type ChainKey = "ETH" | "BSC" | "LSK" | "BASE" | "AVAX" | "MANTLE" | "TEST";
 
 type AssetOption = {
   symbol: string;
@@ -65,6 +65,7 @@ export default function SwapPage() {
       BSC: "0x38",
       LSK: "0x46f",
       BASE: "0x2105",
+      AVAX: "0xa86a",
       MANTLE: "0x1388",
       TEST: "0x18", // Test Chain
     };
@@ -74,6 +75,7 @@ export default function SwapPage() {
       { key: "BSC" as ChainKey, name: "BNB Smart Chain", icon: "/chains/bsc.svg" },
       { key: "LSK" as ChainKey, name: "Lisk", icon: "/chains/lisk.svg" },
       { key: "BASE" as ChainKey, name: "Base", icon: "/chains/base.svg" },
+      { key: "AVAX" as ChainKey, name: "Avalanche", icon: "/chains/avax.svg" },
       { key: "MANTLE" as ChainKey, name: "Mantle", icon: "/chains/mantle.svg" },
       { key: "TEST" as ChainKey, name: "Test Network", icon: "/chains/test.svg" },
     ];
@@ -89,7 +91,9 @@ export default function SwapPage() {
     return available;
   }, [isOfframping]);
   
-  const [selectedChain, setSelectedChain] = React.useState(CHAINS[0]);
+  const [selectedChain, setSelectedChain] = React.useState(() =>
+    CHAINS.find((c) => c.key === "AVAX") ?? CHAINS[0]
+  );
 
   const LOCAL_ICONS = React.useMemo(() => [...LOCAL_TOKEN_ICONS], []);
 
